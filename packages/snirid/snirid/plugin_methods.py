@@ -22,7 +22,7 @@ class PluginMethods(SniriDaemonBase):
   def clear_plugin_namespace(self, token: Token[str]):
     self._plugin_namespace.reset(token)
 
-  def load_plugin_modules(self, plugin_dirs: list[str | PathLike[str]]):
+  def _load_plugin_modules(self, plugin_dirs: list[str | PathLike[str]]):
     loaded: list[ModuleType] = []
     seen_dirs: set[Path] = set()
 

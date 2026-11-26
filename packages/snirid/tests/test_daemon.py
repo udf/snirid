@@ -1,9 +1,8 @@
 import asyncio
 
-import snirid
-import snirid.instance as instance_module
 from snirid import SniriDaemon
 import snirid.daemon as daemon_module
+from .test_helpers import reassign_daemon_instance, wait_for_call_count, wait_for_plugin_module
 
 
 class FakeNiriConnection:
@@ -25,19 +24,12 @@ class FakeNiriConnection:
     await asyncio.Event().wait()
 
 
-def reassign_daemon_instance(monkeypatch):
-  daemon = SniriDaemon()
-  monkeypatch.setattr(snirid, "snirid", daemon)
-  monkeypatch.setattr(instance_module, "snirid", daemon)
-  return daemon
-
-
 def test_load_plugin_from_directory(tmp_path):
   plugin = tmp_path / "example_plugin.py"
   plugin.write_text("LOADED = True\n", encoding="utf-8")
 
   daemon = SniriDaemon()
-  loaded = daemon.load_plugin_modules([tmp_path])
+  loaded = daemon._load_plugin_modules([tmp_path])
 
   assert len(loaded) == 1
   assert loaded[0].LOADED is True
@@ -68,22 +60,8 @@ async def handle_test_event(event):
       daemon.run(plugin_dirs=[tmp_path], socket_path="/fake/niri.sock")
     )
 
-    plugin_module = None
-    for _ in range(100):
-      plugin_module = next(
-        (module for module in daemon._plugin_modules if hasattr(module, "CALLS")),
-        None,
-      )
-      if plugin_module is not None:
-        break
-      await asyncio.sleep(0)
-
-    assert plugin_module is not None
-
-    for _ in range(100):
-      if plugin_module.CALLS:
-        break
-      await asyncio.sleep(0)
+    plugin_module = await wait_for_plugin_module(daemon, "CALLS")
+    await wait_for_call_count(plugin_module, 1)
 
     assert len(plugin_module.CALLS) == 1
     event = plugin_module.CALLS[0]

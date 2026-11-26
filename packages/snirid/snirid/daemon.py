@@ -1,29 +1,25 @@
-from asyncio.queues import Queue
-
-from types import ModuleType
-
 import asyncio
 from asyncio.locks import Event
 import logging
 from os import PathLike
 import signal
+from types import ModuleType
 
 from .connection import NiriConnection
 from .event_methods import EventHandlerMethods
 from .plugin_methods import PluginMethods
-from .types import Event as SniridEventT, RawEvent
+from .types import Event as EventType, NiriEvent
+from .window_cache_methods import WindowCacheMethods
 
 logger = logging.getLogger('snirid.daemon')
 
 
-# TODO: window state tracking + custom event (insert into event queue)
-class SniriDaemon(PluginMethods, EventHandlerMethods):
+class SniriDaemon(PluginMethods, EventHandlerMethods, WindowCacheMethods):
   def __init__(self):
     super().__init__()
     self._stop_event: Event = asyncio.Event()
     self.command_connection: NiriConnection | None = None
     self.event_connection: NiriConnection | None = None
-    self._event_queue: Queue[RawEvent] = asyncio.Queue()
     self._plugin_modules: list[ModuleType] = []
 
   async def _close_connections(self):
@@ -39,7 +35,7 @@ class SniriDaemon(PluginMethods, EventHandlerMethods):
     self.command_connection = await NiriConnection(socket_path).open()
     self.event_connection = await NiriConnection(socket_path).open()
 
-    self._plugin_modules = self.load_plugin_modules(plugin_dirs)
+    self._plugin_modules = self._load_plugin_modules(plugin_dirs)
 
     loop = asyncio.get_running_loop()
     signal_handlers = []
@@ -75,11 +71,14 @@ class SniriDaemon(PluginMethods, EventHandlerMethods):
         logger.warning('Dropping non-dict event from Niri: {event!r}')
         continue
       for name, data in event.items():
-        self._event_queue.put_nowait(RawEvent(name=name, data=data))
+        event = NiriEvent(name=name, data=data)
+        self._event_queue.put_nowait(event)
+        self._handle_window_state_update(event)
 
   async def _dispatch_events_loop(self):
     while True:
       await self._dispatch_event(await self._event_queue.get())
 
 
-SniridEvent = SniridEventT[SniriDaemon]
+type SniridEvent = EventType[SniriDaemon]
+__all__ = ["SniriDaemon", "SniridEvent"]
