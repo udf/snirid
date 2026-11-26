@@ -1,5 +1,5 @@
 {
-  description = "Sam's NixOS configurations";
+  description = "Sam's Niri Daemon";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
