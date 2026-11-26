@@ -18,8 +18,11 @@
         pkgs:
         let
           patternmatching = pkgs.python3Packages.callPackage ./packages/patternmatching { };
+          snirid = pkgs.python3Packages.callPackage ./packages/snirid { inherit patternmatching; };
           pythonPkg = pkgs.python3.withPackages (ps: [
             patternmatching
+            snirid
+            ps.pytest
           ]);
         in
         {

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "snirid"
+version = "0.1.0"
+dependencies = ["patternmatching>=4.0.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+snirid = "snirid.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["snirid*"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
