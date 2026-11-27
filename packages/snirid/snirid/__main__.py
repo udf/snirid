@@ -13,12 +13,18 @@ def build_parser():
   parser.add_argument(
     "--socket", default=None, help="Niri socket path (defaults to NIRI_SOCKET env variable)"
   )
+  parser.add_argument(
+    "--log-level",
+    default="INFO",
+    choices=tuple(logging.getLevelNamesMapping().keys()),
+    help="Set the logging level (default: INFO)",
+  )
   return parser
 
 
 def main():
   args = build_parser().parse_args()
-  logging.basicConfig(level=logging.INFO)
+  logging.basicConfig(level=logging.getLevelNamesMapping().get(args.log_level))
   asyncio.run(snirid.run(plugin_dirs=args.plugin_dirs, socket_path=args.socket))
 
 
