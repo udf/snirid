@@ -17,10 +17,8 @@
       devShells = forSystems [ "x86_64-linux" ] (
         pkgs:
         let
-          patternmatching = pkgs.python3Packages.callPackage ./packages/patternmatching { };
-          snirid = pkgs.python3Packages.callPackage ./packages/snirid { inherit patternmatching; };
+          snirid = pkgs.python3Packages.callPackage ./packages/snirid { };
           pythonPkg = pkgs.python3.withPackages (ps: [
-            patternmatching
             snirid
             ps.pytest
           ]);

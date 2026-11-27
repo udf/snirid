@@ -44,8 +44,6 @@ class EventHandlerMethods(SniriDaemonBase):
 
     return decorator
 
-  # TODO: filtering
-
   async def _dispatch_event(self: Self, event: InternalEvent):
     if not self.command_connection:
       raise RuntimeError('Tried to dispatch event while command connection is missing/unset')
@@ -59,6 +57,8 @@ class EventHandlerMethods(SniriDaemonBase):
       except asyncio.CancelledError:
         raise
       except Exception:
-        logger.exception(f"Error calling niri:{event.name} handler {handler.handler.__name__}", )
+        logger.exception(
+          f"Error calling {event.name} handler [{handler.namespace}] {handler.handler.__name__}",
+        )
       finally:
         self._plugin_namespace.reset(token)

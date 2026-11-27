@@ -2,7 +2,6 @@
   lib,
   buildPythonPackage,
   setuptools,
-  patternmatching,
 }:
 
 buildPythonPackage {
@@ -13,7 +12,6 @@ buildPythonPackage {
   src = ./.;
 
   build-system = [ setuptools ];
-  propagatedBuildInputs = [ patternmatching ];
 
   pythonImportsCheck = [ "snirid" ];
 
