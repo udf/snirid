@@ -39,6 +39,8 @@
         snirid = import ./modules/home-manager.nix;
       };
 
-      snirid = ./packages/snirid;
+      lib = {
+        snirid = ./packages/snirid;
+      };
     };
 }
