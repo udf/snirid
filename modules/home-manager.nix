@@ -74,7 +74,7 @@ in
   config = lib.mkIf cfg.enable {
     systemd.user.services.snirid = {
       Unit = {
-        Description = "Niri plugin daemon";
+        Description = "Sam's Niri Daemon";
         After = [
           "niri.service"
           config.wayland.systemd.target
