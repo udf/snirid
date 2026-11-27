@@ -62,10 +62,11 @@ class PluginMethods(SniriDaemonBase):
           module = importlib.util.module_from_spec(spec)
           sys.modules[module_name] = module
           token = self.set_plugin_namespace(module_name)
+          logger.info(f'Loading plugin {module_name!r} from {str(path)!r}')
           try:
             spec.loader.exec_module(module)
           except Exception as exc:
-            raise ImportError(f"Failed to load plugin {path}") from exc
+            raise ImportError(f"Failed to load plugin from {str(path)!r}") from exc
           finally:
             self.clear_plugin_namespace(token)
 
