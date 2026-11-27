@@ -1,8 +1,11 @@
 import asyncio
 import json
+import logging
 import os
 from os import PathLike
 import sys
+
+logger = logging.getLogger('snirid.connection')
 
 
 class NiriConnection:
@@ -18,6 +21,7 @@ class NiriConnection:
     self._event_stream_started: bool = False
 
   async def open(self):
+    logger.info(f'Connecting to {self.socket_path!r}')
     self.reader, self.writer = await asyncio.open_unix_connection(self.socket_path)
     self._event_stream_started = False
     return self
