@@ -31,7 +31,7 @@ class SniriDaemon(PluginMethods, EventHandlerMethods, WindowCacheMethods):
       self.event_connection = None
 
   async def run(self, *, plugin_dirs: list[str | PathLike[str]], socket_path: str | PathLike[str]):
-    logger.info('Connecting to Niri socket {socket_path!r}')
+    logger.info('Starting connections')
     self.command_connection = await NiriConnection(socket_path).open()
     self.event_connection = await NiriConnection(socket_path).open()
 
@@ -62,6 +62,11 @@ class SniriDaemon(PluginMethods, EventHandlerMethods, WindowCacheMethods):
       for sig, handler in signal_handlers:
         loop.remove_signal_handler(sig)
       await self._close_connections()
+
+  async def command(self, payload: dict | str):
+    if not self.command_connection:
+      raise RuntimeError('Can\'t run command when command connection is unset')
+    return await self.command_connection.command(payload)
 
   async def _niri_event_loop(self):
     if not self.event_connection:
