@@ -38,5 +38,7 @@
         default = import ./modules/home-manager.nix;
         snirid = import ./modules/home-manager.nix;
       };
+
+      snirid = ./packages/snirid;
     };
 }
