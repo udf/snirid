@@ -41,7 +41,6 @@ class WindowUpdateEvent(BaseEvent):
   data: CachedWindow
 
 
-
 CustomEvent = type[WindowUpdateEvent]
 InternalEvent = NiriEvent | WindowUpdateEvent
 
