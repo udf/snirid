@@ -14,6 +14,7 @@ PluginTags = dict[str, Any]
 class CachedWindow:
   window: dict[str, Any]
   all_tags: defaultdict[str, PluginTags] = field(default_factory=lambda: defaultdict(dict))
+  is_closed: bool = False
 
 
 @dataclass(kw_only=True)
@@ -57,10 +58,10 @@ class Event[TDaemon]:
   @classmethod
   def from_internal_event(cls, event: InternalEvent, namespace: str, conn: NiriConnection, daemon: TDaemon):
     match event:
-      case NiriEvent(name=name, data=data):
-        return cls(name=name, data=data, conn=conn, daemon=daemon, tags=None)
-      case WindowUpdateEvent(name=name, data=data):
-        return cls(name=name, data=data.window, conn=conn, daemon=daemon, tags=data.all_tags[namespace])
+      case NiriEvent(name=name, data=cached_window):
+        return cls(name=name, data=cached_window, conn=conn, daemon=daemon, tags=None)
+      case WindowUpdateEvent(name=name, data=cached_window):
+        return cls(name=name, data=cached_window.window, conn=conn, daemon=daemon, tags=cached_window.all_tags[namespace])
       case _:
         raise TypeError(f'Unknown event type: {type(event)}')
 

@@ -100,7 +100,7 @@ def record(event):
       window_id: copy.deepcopy(cached.window)
       for window_id, cached in snirid._cached_windows.items()
     },
-    "focused_window_id": snirid._focused_window_id,
+    "focused_window_id": snirid.get_cached_focused_window_id(),
   }
 
 

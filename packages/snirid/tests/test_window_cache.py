@@ -38,7 +38,7 @@ def test_windows_changed_populates_cache_and_enqueues_updates():
   assert daemon.get_cached_window(11).window == windows[0]
   assert daemon.get_cached_window(12).window == windows[1]
   assert daemon.get_cached_window(999) is None
-  assert daemon._focused_window_id == 12
+  assert daemon.get_cached_focused_window_id() == 12
 
   async def read_updates():
     return [
@@ -69,10 +69,10 @@ def test_opened_or_changed_updates_existing_window_and_preserves_tags():
   assert daemon.get_cached_window(21) is cached
   assert cached.window == updated
   assert cached.all_tags["example_plugin.py"]["favorite"] is True
-  assert daemon._focused_window_id == 21
+  assert daemon.get_cached_focused_window_id() == 21
 
 
-def test_window_closed_removes_window_and_clears_focus():
+def test_window_closed_removes_window_and_sets_focus_cache_is_closed_flag():
   daemon = SniriDaemon()
   window = make_window(22, is_focused=True)
   daemon._handle_window_state_update(NiriEvent(name="WindowsChanged", data={"windows": [window]}))
@@ -80,7 +80,8 @@ def test_window_closed_removes_window_and_clears_focus():
   daemon._handle_window_state_update(NiriEvent(name="WindowClosed", data={"id": 22}))
 
   assert daemon.get_cached_window(22) is None
-  assert daemon._focused_window_id is None
+  assert daemon.get_cached_focused_window_id() == 22
+  assert daemon.get_cached_focused_window().is_closed
 
 
 def test_focus_timestamp_urgency_and_layout_events_update_cache():
@@ -101,7 +102,7 @@ def test_focus_timestamp_urgency_and_layout_events_update_cache():
   assert [event.window_id for event in initial_updates] == [23, 24]
 
   daemon._handle_window_state_update(NiriEvent(name="WindowFocusChanged", data={"id": 24}))
-  assert daemon._focused_window_id == 24
+  assert daemon.get_cached_focused_window_id() == 24
   assert daemon.get_cached_window(23).window["is_focused"] is False
   assert daemon.get_cached_window(24).window["is_focused"] is True
 
@@ -339,14 +340,14 @@ def test_windows_changed_without_focused_window_clears_cached_focus():
     NiriEvent(name="WindowsChanged", data={"windows": [make_window(51, is_focused=True)]})
   )
 
-  assert daemon._focused_window_id == 51
+  assert daemon.get_cached_focused_window_id() == 51
   assert daemon.get_cached_window(51).window["is_focused"] is True
 
   daemon._handle_window_state_update(
     NiriEvent(name="WindowsChanged", data={"windows": [make_window(52, is_focused=False)]})
   )
 
-  assert daemon._focused_window_id is None
+  assert daemon.get_cached_focused_window_id() is None
   assert daemon.get_cached_window(51) is None
   assert daemon.get_cached_window(52).window["is_focused"] is False
 
@@ -357,7 +358,7 @@ def test_opened_or_changed_with_unfocused_window_clears_cached_focus():
     NiriEvent(name="WindowsChanged", data={"windows": [make_window(61, is_focused=True)]})
   )
 
-  assert daemon._focused_window_id == 61
+  assert daemon.get_cached_focused_window_id() == 61
   assert daemon.get_cached_window(61).window["is_focused"] is True
 
   daemon._handle_window_state_update(
@@ -367,6 +368,6 @@ def test_opened_or_changed_with_unfocused_window_clears_cached_focus():
     )
   )
 
-  assert daemon._focused_window_id is None
+  assert daemon.get_cached_focused_window_id() is None
   assert daemon.get_cached_window(61).window["title"] == "now unfocused"
   assert daemon.get_cached_window(61).window["is_focused"] is False

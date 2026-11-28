@@ -1,3 +1,5 @@
+from typing import Any
+
 import logging
 
 from .daemon_base import SniriDaemonBase
@@ -17,27 +19,32 @@ class WindowCacheMethods(SniriDaemonBase):
       return
     return cached_window.all_tags[self._plugin_namespace.get()]
 
-  def _set_focused_window_id(self, new_window_id: int | None):
-    if new_window_id is not None and new_window_id not in self._cached_windows:
-      logger.warning(f'Ignoring focused window update for uncached window: {new_window_id}')
+  def _set_cached_focused_window(self, new_window: CachedWindow | None):
+    if new_window is not None and new_window.window["id"] not in self._cached_windows:
+      logger.warning(f'Ignoring focused window update for uncached window: {new_window}')
       return
-    old_window_id = self._focused_window_id
-    if old_window_id == new_window_id:
-      return
-    self._focused_window_id = new_window_id
-    logger.debug(f'Setting cached focused window to {new_window_id} (prev was {old_window_id})')
-    if old_window_id in self._cached_windows:
-      self._cached_windows[old_window_id].window['is_focused'] = False
-    if new_window_id is not None:
-      self._cached_windows[new_window_id].window['is_focused'] = True
-    return old_window_id
+    old_window = self._cached_focused_window
+    if old_window == new_window:
+      return new_window
+    self._cached_focused_window = new_window
+    logger.debug(f'Setting cached focused window to {new_window} (prev was {old_window})')
+    if old_window is not None:
+      old_window.window['is_focused'] = False
+    if new_window is not None:
+      new_window.window['is_focused'] = True
+    return old_window
 
-  def _enqueue_window_update_event(self, window_id: int):
-    if window_id not in self._cached_windows:
-      logger.error(f'Tried to enqueue window update event for uncached window: {window_id}')
-      return
+  def get_cached_focused_window(self) -> CachedWindow | None:
+    return self._cached_focused_window
+
+  def get_cached_focused_window_id(self) -> int | None:
+    if not self._cached_focused_window:
+      return None
+    return int(self._cached_focused_window.window['id'])
+
+  def _enqueue_window_update_event(self, cached_window: CachedWindow):
     self._event_queue.put_nowait(
-      WindowUpdateEvent(window_id=window_id, data=self._cached_windows[window_id])
+      WindowUpdateEvent(window_id=cached_window.window['id'], data=cached_window)
     )
 
   def _handle_window_state_update(self, niri_event: NiriEvent):
@@ -47,17 +54,17 @@ class WindowCacheMethods(SniriDaemonBase):
           int(window["id"]): CachedWindow(window=window)
           for window in windows
         }
-        focused_window_id = next(
+        focused_window = next(
           (
-            window_id for window_id, cached_window in self._cached_windows.items()
-            if cached_window.window["is_focused"]
+            cached_window
+            for cached_window in self._cached_windows.values() if cached_window.window["is_focused"]
           ),
           None,
         )
-        self._set_focused_window_id(focused_window_id)
+        self._set_cached_focused_window(focused_window)
         logger.debug('Enqueing window update events for ids: %s', self._cached_windows.keys())
-        for window_id, cached_window in self._cached_windows.items():
-          self._event_queue.put_nowait(WindowUpdateEvent(window_id=window_id, data=cached_window))
+        for cached_window in self._cached_windows.values():
+          self._enqueue_window_update_event(cached_window)
 
       case NiriEvent(name="WindowOpenedOrChanged", data={"window": updated_window}):
         window_id = int(updated_window["id"])
@@ -65,52 +72,66 @@ class WindowCacheMethods(SniriDaemonBase):
           self._cached_windows[window_id].window = updated_window
         else:
           self._cached_windows[window_id] = CachedWindow(window=updated_window)
+        prev_focused_window: CachedWindow | None = None
         if updated_window["is_focused"]:
-          self._set_focused_window_id(window_id)
-        elif self._focused_window_id == window_id:
-          self._set_focused_window_id(None)
+          prev_focused_window = self._set_cached_focused_window(self._cached_windows[window_id])
+        elif self.get_cached_focused_window_id() == window_id:
+          self._set_cached_focused_window(None)
+        if prev_focused_window is not None:
+          self._enqueue_window_update_event(prev_focused_window)
         logger.debug(f'Enqueing window update event for id:{window_id}')
-        self._enqueue_window_update_event(window_id)
+        self._enqueue_window_update_event(self._cached_windows[window_id])
 
       case NiriEvent(name="WindowClosed", data={"id": window_id}):
         logger.debug(f'Removing window from cache: id:{window_id}')
         window_id = int(window_id)
+        cached_window = self._cached_windows.get(window_id, None)
+        if cached_window is None:
+          logger.warning(f'Dropping WindowClosed for uncached window: {window_id}')
+          return
+        cached_window.is_closed = True
+        self._enqueue_window_update_event(cached_window)
         self._cached_windows.pop(window_id, None)
-        if self._focused_window_id == window_id:
-          self._focused_window_id = None
 
       case NiriEvent(name="WindowFocusChanged", data={"id": window_id}):
-        prev_window_id = self._set_focused_window_id(window_id)
-        if prev_window_id is not None:
-          self._enqueue_window_update_event(prev_window_id)
-        if window_id in self._cached_windows:
-          self._enqueue_window_update_event(window_id)
+        cached_window = self._cached_windows.get(window_id, None)
+        if window_id is not None and cached_window is None:
+          logger.warning(f'Window focus changed to uncached window: {window_id}')
+          return
+        prev_focused_window = self._set_cached_focused_window(cached_window)
+        if prev_focused_window is not None:
+          self._enqueue_window_update_event(prev_focused_window)
+        if cached_window is not None:
+          self._enqueue_window_update_event(cached_window)
 
       case NiriEvent(name="WindowFocusTimestampChanged",
                      data={"id": window_id}) if isinstance(window_id, int):
-        if window_id not in self._cached_windows:
+        cached_window = self._cached_windows.get(window_id, None)
+        if cached_window is None:
           logger.warning(
             f'Dropping WindowFocusTimestampChanged update for uncached window: {window_id}'
           )
           return
-        self._cached_windows[window_id].window.update(niri_event.data)
-        self._enqueue_window_update_event(window_id)
+        cached_window.window.update(niri_event.data)
+        self._enqueue_window_update_event(cached_window)
 
       case NiriEvent(name="WindowUrgencyChanged", data={"id": window_id, "urgent": is_urgent}):
-        if window_id not in self._cached_windows:
+        cached_window = self._cached_windows.get(window_id, None)
+        if cached_window is None:
           logger.warning(f'Dropping WindowUrgencyChanged update for uncached window: {window_id}')
           return
-        self._cached_windows[window_id].window["is_urgent"] = is_urgent
-        self._enqueue_window_update_event(window_id)
+        cached_window.window["is_urgent"] = is_urgent
+        self._enqueue_window_update_event(cached_window)
 
       case NiriEvent(name="WindowLayoutsChanged",
                      data={"changes": changes}) if isinstance(changes, list):
         for window_id, new_layout in changes:
-          if window_id not in self._cached_windows:
+          cached_window = self._cached_windows.get(window_id, None)
+          if cached_window is None:
             logger.warning(f'Dropping WindowLayoutsChanged update for uncached window: {window_id}')
             continue
-          self._cached_windows[window_id].window["layout"] = new_layout
-          self._enqueue_window_update_event(window_id)
+          cached_window.window["layout"] = new_layout
+          self._enqueue_window_update_event(cached_window)
 
       case _:
         pass
