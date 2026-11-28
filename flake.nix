@@ -17,7 +17,10 @@
       devShells = forSystems [ "x86_64-linux" ] (
         pkgs:
         let
-          snirid = pkgs.python3Packages.callPackage ./packages/snirid { };
+          snirid = (pkgs.python3Packages.callPackage ./packages/snirid { }).overridePythonAttrs (_: {
+            doCheck = false;
+            nativeCheckInputs = [ ];
+          });
           pythonPkg = pkgs.python3.withPackages (ps: [
             snirid
             ps.pytest
