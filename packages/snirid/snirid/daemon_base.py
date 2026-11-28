@@ -5,7 +5,8 @@ from _contextvars import ContextVar
 import contextvars
 from typing import Self
 
-from ._types import Event, EventHandler, CachedWindow
+from ._event_types import Event, EventHandler
+from .types import CachedWindow
 from .connection import NiriConnection
 
 

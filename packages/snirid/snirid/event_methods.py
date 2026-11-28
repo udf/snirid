@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Self
 
 from .daemon_base import SniriDaemonBase
-from ._types import BaseEvent, Event, EventHandler, EventHandlerFn, NamespacedEvent
+from ._event_types import BaseEvent, Event, EventHandler, EventHandlerFn, NamespacedEvent
 
 logger = logging.getLogger('snirid.event')
 

@@ -1,4 +1,4 @@
-from ._types import Event as _Event, NiriEvent as _NiriEvent, WindowUpdateEvent as _WindowUpdateEvent
+from ._event_types import Event as _Event, NiriEvent as _NiriEvent, WindowUpdateEvent as _WindowUpdateEvent
 from .daemon import SniriDaemon
 
 NiriEvent = _NiriEvent
