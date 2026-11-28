@@ -22,6 +22,8 @@ class WindowCacheMethods(SniriDaemonBase):
       logger.warning(f'Ignoring focused window update for uncached window: {new_window_id}')
       return
     old_window_id = self._focused_window_id
+    if old_window_id == new_window_id:
+      return
     self._focused_window_id = new_window_id
     logger.debug(f'Setting cached focused window to {new_window_id} (prev was {old_window_id})')
     if old_window_id in self._cached_windows:
