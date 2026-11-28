@@ -1,13 +1,18 @@
 from __future__ import annotations
-
 import asyncio
+from collections.abc import Callable
 import dataclasses
 import logging
-from collections.abc import Callable
 from typing import Self
 
+from ._event_types import (
+  BaseEvent,
+  Event,
+  EventHandler,
+  EventHandlerFn,
+  NamespacedEvent,
+)
 from .daemon_base import SniriDaemonBase
-from ._event_types import BaseEvent, Event, EventHandler, EventHandlerFn, NamespacedEvent
 
 logger = logging.getLogger('snirid.event')
 

@@ -1,9 +1,9 @@
 import asyncio
 
 import pytest
-
+from snirid import NiriEvent, SniriDaemon, SniridEvent, WindowUpdateEvent
 import snirid.daemon as daemon_module
-from snirid import SniriDaemon, SniridEvent, NiriEvent, WindowUpdateEvent
+
 from .test_helpers import (
   reassign_daemon_instance,
   wait_for_call_count,

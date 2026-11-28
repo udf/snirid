@@ -1,8 +1,8 @@
 import logging
 from typing import Self
 
-from .daemon_base import SniriDaemonBase
 from ._event_types import NiriEvent, WindowUpdateEvent
+from .daemon_base import SniriDaemonBase
 from .types import CachedWindow
 
 WINDOW_UPDATE_EVENT_NAME = 'custom:window_update'

@@ -1,8 +1,8 @@
 import asyncio
 
 import snirid
-import snirid.instance as instance_module
 from snirid import SniriDaemon
+import snirid.instance as instance_module
 
 
 def reassign_daemon_instance(monkeypatch):

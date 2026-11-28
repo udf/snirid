@@ -1,6 +1,7 @@
 import asyncio
 
 import snirid.daemon as daemon_module
+
 from .test_helpers import reassign_daemon_instance, wait_for_plugin_module
 
 

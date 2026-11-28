@@ -2,7 +2,12 @@ import asyncio
 
 from snirid import SniriDaemon
 import snirid.daemon as daemon_module
-from .test_helpers import reassign_daemon_instance, wait_for_call_count, wait_for_plugin_module
+
+from .test_helpers import (
+  reassign_daemon_instance,
+  wait_for_call_count,
+  wait_for_plugin_module,
+)
 
 
 class FakeNiriConnection:

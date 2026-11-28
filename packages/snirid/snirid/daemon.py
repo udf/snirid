@@ -5,10 +5,10 @@ from os import PathLike
 import signal
 from types import ModuleType
 
+from ._event_types import NiriEvent
 from .connection import NiriConnection
 from .event_methods import EventHandlerMethods
 from .plugin_methods import PluginMethods
-from ._event_types import NiriEvent
 from .window_cache_methods import WindowCacheMethods
 
 logger = logging.getLogger('snirid.daemon')

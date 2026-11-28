@@ -1,13 +1,13 @@
+from _contextvars import ContextVar
 from asyncio import Queue
 import asyncio
 from collections import defaultdict
-from _contextvars import ContextVar
 import contextvars
 from typing import Self
 
 from ._event_types import Event, EventHandler
-from .types import CachedWindow
 from .connection import NiriConnection
+from .types import CachedWindow
 
 
 class SniriDaemonBase:
