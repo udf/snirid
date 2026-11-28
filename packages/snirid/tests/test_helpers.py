@@ -30,3 +30,7 @@ async def wait_for_call_count(plugin_module, count):
       return
     await asyncio.sleep(0)
   raise AssertionError(f"Expected at least {count} calls, found {len(plugin_module.CALLS)}")
+
+
+async def wait_for_queue_item(queue, timeout=1):
+  return await asyncio.wait_for(queue.get(), timeout=timeout)

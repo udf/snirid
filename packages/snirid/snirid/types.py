@@ -12,7 +12,7 @@ PluginTags = dict[str, Any]
 
 @dataclass(kw_only=True)
 class CachedWindow:
-  window: Any
+  window: dict[str, Any]
   all_tags: defaultdict[str, PluginTags] = field(default_factory=lambda: defaultdict(dict))
 
 

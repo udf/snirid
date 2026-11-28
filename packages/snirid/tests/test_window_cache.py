@@ -5,47 +5,56 @@ import pytest
 import snirid.daemon as daemon_module
 from snirid import SniriDaemon, SniridEvent, WindowUpdateEvent
 from snirid.types import NiriEvent
-from .test_helpers import reassign_daemon_instance, wait_for_call_count, wait_for_plugin_module
+from .test_helpers import (
+  reassign_daemon_instance,
+  wait_for_call_count,
+  wait_for_plugin_module,
+  wait_for_queue_item,
+)
 
 
-def test_window_cache_windows_changed_and_closed():
+def make_window(window_id, *, title=None, is_focused=False, is_urgent=False):
+  return {
+    "id": window_id,
+    "title": title or f"window-{window_id}",
+    "app_id": "Alacritty",
+    "pid": 1000 + window_id,
+    "workspace_id": 1,
+    "is_focused": is_focused,
+    "is_floating": False,
+    "is_urgent": is_urgent,
+  }
+
+
+def test_windows_changed_populates_cache_and_enqueues_updates():
   daemon = SniriDaemon()
   windows = [
-    {
-      "id": 11,
-      "title": "first",
-      "workspace_id": 3
-    },
-    {
-      "id": 12,
-      "title": "second",
-      "workspace_id": 4
-    },
+    make_window(11, is_focused=False),
+    make_window(12, is_focused=True),
   ]
 
-  daemon._handle_window_state_update(NiriEvent(name="WindowsChanged", data=windows))
+  daemon._handle_window_state_update(NiriEvent(name="WindowsChanged", data={"windows": windows}))
 
   assert daemon.get_cached_window(11).window == windows[0]
   assert daemon.get_cached_window(12).window == windows[1]
   assert daemon.get_cached_window(999) is None
+  assert daemon._focused_window_id == 12
 
   async def read_updates():
-    updates = [await daemon._event_queue.get(), await daemon._event_queue.get()]
-    return updates
+    return [
+      await wait_for_queue_item(daemon._event_queue),
+      await wait_for_queue_item(daemon._event_queue),
+    ]
 
   updates = asyncio.run(read_updates())
   assert [event.window_id for event in updates] == [11, 12]
   assert all(isinstance(event, WindowUpdateEvent) for event in updates)
 
-  daemon._handle_window_state_update(NiriEvent(name="WindowClosed", data={"id": 11}))
-  assert daemon.get_cached_window(11) is None
-  assert daemon.get_cached_window(12).window == windows[1]
 
-
-def test_window_cache_opened_or_changed_updates_existing_window_and_preserves_tags():
+def test_opened_or_changed_updates_existing_window_and_preserves_tags():
   daemon = SniriDaemon()
-  original = {"id": 21, "title": "old", "workspace_id": 1}
-  updated = {"id": 21, "title": "new", "workspace_id": 2}
+  original = make_window(21, title="old")
+  updated = make_window(21, title="new", is_focused=True)
 
   daemon._handle_window_state_update(
     NiriEvent(name="WindowOpenedOrChanged", data={"window": original})
@@ -60,14 +69,133 @@ def test_window_cache_opened_or_changed_updates_existing_window_and_preserves_ta
   assert daemon.get_cached_window(21) is cached
   assert cached.window == updated
   assert cached.all_tags["example_plugin.py"]["favorite"] is True
+  assert daemon._focused_window_id == 21
 
-  async def read_update():
-    return await daemon._event_queue.get()
 
-  asyncio.run(read_update())
-  update = asyncio.run(read_update())
-  assert update.window_id == 21
-  assert update.data is cached
+def test_window_closed_removes_window_and_clears_focus():
+  daemon = SniriDaemon()
+  window = make_window(22, is_focused=True)
+  daemon._handle_window_state_update(NiriEvent(name="WindowsChanged", data={"windows": [window]}))
+
+  daemon._handle_window_state_update(NiriEvent(name="WindowClosed", data={"id": 22}))
+
+  assert daemon.get_cached_window(22) is None
+  assert daemon._focused_window_id is None
+
+
+def test_focus_timestamp_urgency_and_layout_events_update_cache():
+  daemon = SniriDaemon()
+  window_23 = make_window(23, is_focused=True)
+  window_24 = make_window(24)
+  daemon._handle_window_state_update(
+    NiriEvent(name="WindowsChanged", data={"windows": [window_23, window_24]})
+  )
+
+  async def drain_updates():
+    updates = []
+    while not daemon._event_queue.empty():
+      updates.append(await wait_for_queue_item(daemon._event_queue))
+    return updates
+
+  initial_updates = asyncio.run(drain_updates())
+  assert [event.window_id for event in initial_updates] == [23, 24]
+
+  daemon._handle_window_state_update(NiriEvent(name="WindowFocusChanged", data={"id": 24}))
+  assert daemon._focused_window_id == 24
+  assert daemon.get_cached_window(23).window["is_focused"] is False
+  assert daemon.get_cached_window(24).window["is_focused"] is True
+
+  async def read_two_updates():
+    return [
+      await wait_for_queue_item(daemon._event_queue),
+      await wait_for_queue_item(daemon._event_queue),
+    ]
+
+  focus_updates = asyncio.run(read_two_updates())
+  assert [event.window_id for event in focus_updates] == [23, 24]
+  assert all(isinstance(event, WindowUpdateEvent) for event in focus_updates)
+
+  daemon._handle_window_state_update(
+    NiriEvent(
+      name="WindowFocusTimestampChanged",
+      data={
+        "id": 23,
+        "focus_timestamp": {
+          "secs": 12,
+          "nanos": 34
+        }
+      },
+    )
+  )
+  assert daemon.get_cached_window(23).window["focus_timestamp"] == {
+    "secs": 12,
+    "nanos": 34,
+  }
+  timestamp_update = asyncio.run(wait_for_queue_item(daemon._event_queue))
+  assert timestamp_update.window_id == 23
+  assert isinstance(timestamp_update, WindowUpdateEvent)
+
+  daemon._handle_window_state_update(
+    NiriEvent(name="WindowUrgencyChanged", data={
+      "id": 24,
+      "urgent": True
+    })
+  )
+  assert daemon.get_cached_window(24).window["is_urgent"] is True
+  urgency_update = asyncio.run(wait_for_queue_item(daemon._event_queue))
+  assert urgency_update.window_id == 24
+  assert isinstance(urgency_update, WindowUpdateEvent)
+
+  layout = {
+    "pos_in_scrolling_layout": [2, 1],
+    "tile_size": [1277.0, 1404.0],
+    "window_size": [1271, 1398],
+  }
+  daemon._handle_window_state_update(
+    NiriEvent(name="WindowLayoutsChanged", data={"changes": [(23, layout), (24, layout)]})
+  )
+  assert daemon.get_cached_window(23).window["layout"] == layout
+  assert daemon.get_cached_window(24).window["layout"] == layout
+
+  async def read_layout_updates():
+    return [
+      await wait_for_queue_item(daemon._event_queue),
+      await wait_for_queue_item(daemon._event_queue),
+    ]
+
+  layout_updates = asyncio.run(read_layout_updates())
+  assert [event.window_id for event in layout_updates] == [23, 24]
+  assert all(isinstance(event, WindowUpdateEvent) for event in layout_updates)
+
+
+def test_uncached_timestamp_urgency_and_layout_updates_are_dropped():
+  daemon = SniriDaemon()
+
+  daemon._handle_window_state_update(
+    NiriEvent(
+      name="WindowFocusTimestampChanged",
+      data={
+        "id": 999,
+        "focus_timestamp": {
+          "secs": 1,
+          "nanos": 2
+        }
+      },
+    )
+  )
+  daemon._handle_window_state_update(
+    NiriEvent(name="WindowUrgencyChanged", data={
+      "id": 999,
+      "urgent": True
+    })
+  )
+  daemon._handle_window_state_update(
+    NiriEvent(name="WindowLayoutsChanged", data={"changes": [(999, {
+      "tile_size": [1, 1]
+    })]})
+  )
+
+  assert daemon.get_cached_window(999) is None
 
 
 class WindowUpdateFakeNiriConnection:
@@ -85,8 +213,28 @@ class WindowUpdateFakeNiriConnection:
     self.closed = True
 
   async def iter_event_stream(self):
-    yield {"WindowsChanged": [{"id": 31, "title": "before", "workspace_id": 1}]}
-    yield {"WindowOpenedOrChanged": {"window": {"id": 31, "title": "after", "workspace_id": 2}}}
+    yield {
+      "WindowsChanged": {
+        "windows": [
+          make_window(31, title="before", is_focused=True),
+          make_window(32, title="second")
+        ]
+      }
+    }
+    yield {"WindowOpenedOrChanged": {"window": make_window(31, title="after", is_focused=True)}}
+    yield {"WindowFocusChanged": {"id": 32}}
+    yield {"WindowFocusTimestampChanged": {"id": 32, "focus_timestamp": {"secs": 1, "nanos": 2}}}
+    yield {"WindowUrgencyChanged": {"id": 32, "urgent": True}}
+    yield {
+      "WindowLayoutsChanged": {
+        "changes": [[31, {
+          "tile_size": [900, 600]
+        }], [32, {
+          "tile_size": [800, 500]
+        }]]
+      }
+    }
+    yield {"WindowClosed": {"id": 31}}
     await asyncio.Event().wait()
 
 
@@ -118,24 +266,28 @@ async def handle_window_update(event):
     )
 
     plugin_module = await wait_for_plugin_module(daemon, "CALLS")
-    await wait_for_call_count(plugin_module, 2)
+    await wait_for_call_count(plugin_module, 9)
 
     assert plugin_module is not None
 
-    assert len(plugin_module.CALLS) == 2
-    initial_event, updated_event = plugin_module.CALLS
+    assert len(plugin_module.CALLS) >= 9
+    initial_event, *updated_events = plugin_module.CALLS
     assert initial_event.name == "custom:WindowUpdateEvent"
-    assert initial_event.data == {"id": 31, "title": "after", "workspace_id": 2}
-    assert updated_event.data == {"id": 31, "title": "after", "workspace_id": 2}
+    assert {event.data["id"] for event in plugin_module.CALLS} == {31, 32}
+    calls_for_31 = [event for event in plugin_module.CALLS if event.data["id"] == 31]
+    calls_for_32 = [event for event in plugin_module.CALLS if event.data["id"] == 32]
+    assert calls_for_31
+    assert calls_for_32
+    assert all(event.tags is calls_for_31[0].tags for event in calls_for_31)
+    assert all(event.tags is calls_for_32[0].tags for event in calls_for_32)
     assert initial_event.tags is not None
-    assert updated_event.tags is not None
-    assert initial_event.tags is updated_event.tags
     assert initial_event.tags["favorite"] is True
-    assert updated_event.tags["favorite"] is True
 
-    cached = daemon.get_cached_window(31)
+    cached = daemon.get_cached_window(32)
     assert cached is not None
-    assert cached.window == updated_event.data
+    assert cached.window["is_urgent"] is True
+    assert cached.window["layout"] == {"tile_size": [800, 500]}
+    assert daemon.get_cached_window(31) is None
 
     daemon._stop_event.set()
     await run_task

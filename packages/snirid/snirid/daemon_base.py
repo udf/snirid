@@ -17,3 +17,4 @@ class SniriDaemonBase:
     self.event_connection: NiriConnection | None = None
     self._event_queue: Queue[InternalEvent] = asyncio.Queue()
     self._cached_windows: dict[int, CachedWindow] = {}
+    self._focused_window_id: int | None = None
