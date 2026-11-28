@@ -5,7 +5,7 @@ from _contextvars import ContextVar
 import contextvars
 from typing import Self
 
-from .types import EventHandler, CachedWindow, InternalEvent
+from ._types import Event, EventHandler, CachedWindow
 from .connection import NiriConnection
 
 
@@ -15,6 +15,6 @@ class SniriDaemonBase:
     self._event_handlers: defaultdict[str, list[EventHandler[Self]]] = defaultdict(list)
     self.command_connection: NiriConnection | None = None
     self.event_connection: NiriConnection | None = None
-    self._event_queue: Queue[InternalEvent] = asyncio.Queue()
+    self._event_queue: Queue[Event[Self]] = asyncio.Queue()
     self._cached_windows: dict[int, CachedWindow] = {}
     self._cached_focused_window: CachedWindow | None = None

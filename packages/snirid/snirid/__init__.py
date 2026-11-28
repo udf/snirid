@@ -1,6 +1,8 @@
 from .connection import NiriConnection
-from .daemon import SniriDaemon, SniridEvent
+from .daemon import SniriDaemon
 from .instance import snirid
-from .types import WindowUpdateEvent
+from .event_types import SniridEvent, NiriEvent, WindowUpdateEvent
 
-__all__ = ["NiriConnection", "SniriDaemon", "snirid", "SniridEvent", "WindowUpdateEvent"]
+__all__ = [
+  "NiriConnection", "SniriDaemon", "snirid", "SniridEvent", "NiriEvent", "WindowUpdateEvent"
+]

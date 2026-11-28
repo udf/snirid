@@ -1,9 +1,8 @@
-from typing import Any
-
 import logging
+from typing import Self
 
 from .daemon_base import SniriDaemonBase
-from .types import CachedWindow, NiriEvent, WindowUpdateEvent
+from ._types import CachedWindow, NiriEvent, WindowUpdateEvent
 
 WINDOW_UPDATE_EVENT_NAME = 'custom:window_update'
 logger = logging.getLogger('snirid.window_cache')
@@ -44,14 +43,14 @@ class WindowCacheMethods(SniriDaemonBase):
 
   def _enqueue_window_update_event(self, cached_window: CachedWindow):
     self._event_queue.put_nowait(
-      WindowUpdateEvent(window_id=cached_window.window['id'], data=cached_window)
+      WindowUpdateEvent(daemon=self, window_id=cached_window.window['id'], data=cached_window)
     )
 
-  def _handle_window_state_update(self, niri_event: NiriEvent):
+  def _handle_window_state_update(self, niri_event: NiriEvent[Self]):
     match niri_event:
       case NiriEvent(name='WindowsChanged', data={'windows': windows}):
         self._cached_windows: dict[int, CachedWindow] = {
-          int(window["id"]): CachedWindow(window=window)
+          int(window["id"]): CachedWindow(window=window, _plugin_namespace=self._plugin_namespace)
           for window in windows
         }
         focused_window = next(
@@ -71,7 +70,9 @@ class WindowCacheMethods(SniriDaemonBase):
         if window_id in self._cached_windows:
           self._cached_windows[window_id].window = updated_window
         else:
-          self._cached_windows[window_id] = CachedWindow(window=updated_window)
+          self._cached_windows[window_id] = CachedWindow(
+            window=updated_window, _plugin_namespace=self._plugin_namespace
+          )
         prev_focused_window: CachedWindow | None = None
         if updated_window["is_focused"]:
           prev_focused_window = self._set_cached_focused_window(self._cached_windows[window_id])

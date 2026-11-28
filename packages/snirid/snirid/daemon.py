@@ -8,7 +8,7 @@ from types import ModuleType
 from .connection import NiriConnection
 from .event_methods import EventHandlerMethods
 from .plugin_methods import PluginMethods
-from .types import Event as EventType, NiriEvent
+from ._types import NiriEvent
 from .window_cache_methods import WindowCacheMethods
 
 logger = logging.getLogger('snirid.daemon')
@@ -76,7 +76,7 @@ class SniriDaemon(PluginMethods, EventHandlerMethods, WindowCacheMethods):
         logger.warning('Dropping non-dict event from Niri: {event!r}')
         continue
       for name, data in event.items():
-        event = NiriEvent(name=name, data=data)
+        event = NiriEvent(daemon=self, name=name, data=data)
         self._event_queue.put_nowait(event)
         try:
           self._handle_window_state_update(event)
@@ -90,5 +90,4 @@ class SniriDaemon(PluginMethods, EventHandlerMethods, WindowCacheMethods):
       await self._dispatch_event(await self._event_queue.get())
 
 
-type SniridEvent = EventType[SniriDaemon]
-__all__ = ["SniriDaemon", "SniridEvent"]
+__all__ = ["SniriDaemon"]

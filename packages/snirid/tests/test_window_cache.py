@@ -3,8 +3,7 @@ import asyncio
 import pytest
 
 import snirid.daemon as daemon_module
-from snirid import SniriDaemon, SniridEvent, WindowUpdateEvent
-from snirid.types import NiriEvent
+from snirid import SniriDaemon, SniridEvent, NiriEvent, WindowUpdateEvent
 from .test_helpers import (
   reassign_daemon_instance,
   wait_for_call_count,
@@ -33,7 +32,9 @@ def test_windows_changed_populates_cache_and_enqueues_updates():
     make_window(12, is_focused=True),
   ]
 
-  daemon._handle_window_state_update(NiriEvent(name="WindowsChanged", data={"windows": windows}))
+  daemon._handle_window_state_update(
+    NiriEvent(daemon=daemon, name="WindowsChanged", data={"windows": windows})
+  )
 
   assert daemon.get_cached_window(11).window == windows[0]
   assert daemon.get_cached_window(12).window == windows[1]
@@ -274,9 +275,9 @@ async def handle_window_update(event):
     assert len(plugin_module.CALLS) >= 9
     initial_event, *updated_events = plugin_module.CALLS
     assert initial_event.name == "custom:WindowUpdateEvent"
-    assert {event.data["id"] for event in plugin_module.CALLS} == {31, 32}
-    calls_for_31 = [event for event in plugin_module.CALLS if event.data["id"] == 31]
-    calls_for_32 = [event for event in plugin_module.CALLS if event.data["id"] == 32]
+    assert {event.window["id"] for event in plugin_module.CALLS} == {31, 32}
+    calls_for_31 = [event for event in plugin_module.CALLS if event.window["id"] == 31]
+    calls_for_32 = [event for event in plugin_module.CALLS if event.window["id"] == 32]
     assert calls_for_31
     assert calls_for_32
     assert all(event.tags is calls_for_31[0].tags for event in calls_for_31)
