@@ -78,7 +78,12 @@ class SniriDaemon(PluginMethods, EventHandlerMethods, WindowCacheMethods):
       for name, data in event.items():
         event = NiriEvent(name=name, data=data)
         self._event_queue.put_nowait(event)
-        self._handle_window_state_update(event)
+        try:
+          self._handle_window_state_update(event)
+        except asyncio.CancelledError:
+          raise
+        except Exception:
+          logger.exception(f"Error handling window update event: {event}")
 
   async def _dispatch_events_loop(self):
     while True:
