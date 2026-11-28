@@ -5,7 +5,7 @@ from os import PathLike
 import signal
 from types import ModuleType
 
-from ._event_types import NiriEvent
+from ._event_types import NiriEventT
 from .connection import NiriConnection
 from .event_methods import EventHandlerMethods
 from .plugin_methods import PluginMethods
@@ -76,7 +76,7 @@ class SniriDaemon(PluginMethods, EventHandlerMethods, WindowCacheMethods):
         logger.warning('Dropping non-dict event from Niri: {event!r}')
         continue
       for name, data in event.items():
-        event = NiriEvent(daemon=self, name=name, data=data)
+        event = NiriEventT(daemon=self, name=name, data=data)
         self._event_queue.put_nowait(event)
         try:
           self._handle_window_state_update(event)

@@ -1,7 +1,7 @@
 import logging
 from typing import Self
 
-from ._event_types import NiriEvent, WindowUpdateEvent
+from ._event_types import NiriEventT, WindowUpdateEventT
 from .daemon_base import SniriDaemonBase
 from .types import CachedWindow
 
@@ -44,12 +44,12 @@ class WindowCacheMethods(SniriDaemonBase):
 
   def _enqueue_window_update_event(self, cached_window: CachedWindow):
     self._event_queue.put_nowait(
-      WindowUpdateEvent(daemon=self, window_id=cached_window.window['id'], data=cached_window)
+      WindowUpdateEventT(daemon=self, window_id=cached_window.window['id'], data=cached_window)
     )
 
-  def _handle_window_state_update(self, niri_event: NiriEvent[Self]):
+  def _handle_window_state_update(self, niri_event: NiriEventT[Self]):
     match niri_event:
-      case NiriEvent(name='WindowsChanged', data={'windows': windows}):
+      case NiriEventT(name='WindowsChanged', data={'windows': windows}):
         self._cached_windows: dict[int, CachedWindow] = {
           int(window["id"]): CachedWindow(window=window, _plugin_namespace=self._plugin_namespace)
           for window in windows
@@ -66,7 +66,7 @@ class WindowCacheMethods(SniriDaemonBase):
         for cached_window in self._cached_windows.values():
           self._enqueue_window_update_event(cached_window)
 
-      case NiriEvent(name="WindowOpenedOrChanged", data={"window": updated_window}):
+      case NiriEventT(name="WindowOpenedOrChanged", data={"window": updated_window}):
         window_id = int(updated_window["id"])
         if window_id in self._cached_windows:
           self._cached_windows[window_id].window = updated_window
@@ -84,7 +84,7 @@ class WindowCacheMethods(SniriDaemonBase):
         logger.debug(f'Enqueing window update event for id:{window_id}')
         self._enqueue_window_update_event(self._cached_windows[window_id])
 
-      case NiriEvent(name="WindowClosed", data={"id": window_id}):
+      case NiriEventT(name="WindowClosed", data={"id": window_id}):
         logger.debug(f'Removing window from cache: id:{window_id}')
         window_id = int(window_id)
         cached_window = self._cached_windows.get(window_id, None)
@@ -95,7 +95,7 @@ class WindowCacheMethods(SniriDaemonBase):
         self._enqueue_window_update_event(cached_window)
         self._cached_windows.pop(window_id, None)
 
-      case NiriEvent(name="WindowFocusChanged", data={"id": window_id}):
+      case NiriEventT(name="WindowFocusChanged", data={"id": window_id}):
         cached_window = self._cached_windows.get(window_id, None)
         if window_id is not None and cached_window is None:
           logger.warning(f'Window focus changed to uncached window: {window_id}')
@@ -106,8 +106,8 @@ class WindowCacheMethods(SniriDaemonBase):
         if cached_window is not None:
           self._enqueue_window_update_event(cached_window)
 
-      case NiriEvent(name="WindowFocusTimestampChanged",
-                     data={"id": window_id}) if isinstance(window_id, int):
+      case NiriEventT(name="WindowFocusTimestampChanged",
+                      data={"id": window_id}) if isinstance(window_id, int):
         cached_window = self._cached_windows.get(window_id, None)
         if cached_window is None:
           logger.warning(
@@ -117,7 +117,7 @@ class WindowCacheMethods(SniriDaemonBase):
         cached_window.window.update(niri_event.data)
         self._enqueue_window_update_event(cached_window)
 
-      case NiriEvent(name="WindowUrgencyChanged", data={"id": window_id, "urgent": is_urgent}):
+      case NiriEventT(name="WindowUrgencyChanged", data={"id": window_id, "urgent": is_urgent}):
         cached_window = self._cached_windows.get(window_id, None)
         if cached_window is None:
           logger.warning(f'Dropping WindowUrgencyChanged update for uncached window: {window_id}')
@@ -125,8 +125,8 @@ class WindowCacheMethods(SniriDaemonBase):
         cached_window.window["is_urgent"] = is_urgent
         self._enqueue_window_update_event(cached_window)
 
-      case NiriEvent(name="WindowLayoutsChanged",
-                     data={"changes": changes}) if isinstance(changes, list):
+      case NiriEventT(name="WindowLayoutsChanged",
+                      data={"changes": changes}) if isinstance(changes, list):
         for window_id, new_layout in changes:
           cached_window = self._cached_windows.get(window_id, None)
           if cached_window is None:

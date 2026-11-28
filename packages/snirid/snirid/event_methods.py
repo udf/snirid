@@ -3,14 +3,14 @@ import asyncio
 from collections.abc import Callable
 import dataclasses
 import logging
-from typing import Self
+from typing import Self, get_origin
 
 from ._event_types import (
-  BaseEvent,
-  Event,
-  EventHandler,
+  BaseEventT,
+  EventT,
+  EventHandlerT,
   EventHandlerFn,
-  NamespacedEvent,
+  NamespacedEventT,
 )
 from .daemon_base import SniriDaemonBase
 
@@ -19,19 +19,23 @@ logger = logging.getLogger('snirid.event')
 
 class EventHandlerMethods(SniriDaemonBase):
   def on(
-    self, event_name_or_class: str | type[Event[Self]]
+    self, event_name_or_class: str | type[EventT[Self]]
   ) -> Callable[
     [EventHandlerFn[Self]],
     EventHandlerFn[Self],
   ]:
+    event_origin = get_origin(event_name_or_class)
+    if event_origin is not None:
+      event_name_or_class = event_origin
+
     match event_name_or_class:
       case str():
         event_name = event_name_or_class
         if not event_name:
           raise ValueError('Missing event name')
-      case BaseEvent():
+      case BaseEventT():
         raise TypeError('Event instances are not accepted')
-      case type() if issubclass(event_name_or_class, BaseEvent):
+      case type() if issubclass(event_name_or_class, BaseEventT):
         event_name = getattr(event_name_or_class, 'name', None)
         if not isinstance(event_name, str) or not event_name:
           raise TypeError(f'Invalid event type (missing name): {event_name_or_class}')
@@ -39,7 +43,7 @@ class EventHandlerMethods(SniriDaemonBase):
         raise TypeError(f'Invalid event type: {type(event_name_or_class)}')
 
     def decorator(handler: EventHandlerFn[Self]) -> EventHandlerFn[Self]:
-      registration = EventHandler(
+      registration = EventHandlerT(
         event_name=event_name,
         handler=handler,
         namespace=self._plugin_namespace.get(),
@@ -50,13 +54,13 @@ class EventHandlerMethods(SniriDaemonBase):
 
     return decorator
 
-  async def _dispatch_event(self: Self, event: Event[Self]):
+  async def _dispatch_event(self: Self, event: EventT[Self]):
     if not self.command_connection:
       raise RuntimeError('Tried to dispatch event while command connection is missing/unset')
     dispatch_event = event
     for handler in self._event_handlers[event.name]:
       token = self._plugin_namespace.set(handler.namespace)
-      if isinstance(event, NamespacedEvent):
+      if isinstance(event, NamespacedEventT):
         dispatch_event = dataclasses.replace(event, plugin_namespace=handler.namespace)
       try:
         await handler.handler(dispatch_event)

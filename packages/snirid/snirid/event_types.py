@@ -1,10 +1,6 @@
-from ._event_types import (
-    Event as _Event,
-    NiriEvent as _NiriEvent,
-    WindowUpdateEvent as _WindowUpdateEvent,
-)
+from ._event_types import EventT, NiriEventT, WindowUpdateEventT
 from .daemon import SniriDaemon
 
-NiriEvent = _NiriEvent
-WindowUpdateEvent = _WindowUpdateEvent
-type SniridEvent = _Event[SniriDaemon]
+NiriEvent = NiriEventT[SniriDaemon]
+WindowUpdateEvent = WindowUpdateEventT[SniriDaemon]
+type SniridEvent = EventT[SniriDaemon]

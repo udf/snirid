@@ -9,31 +9,31 @@ TDaemon = TypeVar("TDaemon")
 
 
 @dataclass(kw_only=True)
-class EventHandler[TDaemon]:
+class EventHandlerT[TDaemon]:
   event_name: str
   handler: EventHandlerFn[TDaemon]
   namespace: str
 
 
 @dataclass(kw_only=True, frozen=True)
-class BaseEvent[TDaemon]:
+class BaseEventT[TDaemon]:
   name: str
   data: Any
   daemon: TDaemon | None = None
 
 
 @dataclass(kw_only=True, frozen=True)
-class NamespacedEvent(BaseEvent[TDaemon]):
+class NamespacedEventT(BaseEventT[TDaemon]):
   plugin_namespace: str | None = None
 
 
 @dataclass(kw_only=True, frozen=True)
-class NiriEvent(BaseEvent[TDaemon]):
+class NiriEventT(BaseEventT[TDaemon]):
   pass
 
 
 @dataclass(kw_only=True, frozen=True)
-class WindowUpdateEvent(NamespacedEvent[TDaemon]):
+class WindowUpdateEventT(NamespacedEventT[TDaemon]):
   name: str = 'custom:WindowUpdateEvent'
   window_id: int
   data: CachedWindow
@@ -49,5 +49,5 @@ class WindowUpdateEvent(NamespacedEvent[TDaemon]):
     return self.data.tags
 
 
-Event = NiriEvent[TDaemon] | WindowUpdateEvent[TDaemon]
-EventHandlerFn = Callable[[Event[TDaemon]], Awaitable[Any]]
+EventT = NiriEventT[TDaemon] | WindowUpdateEventT[TDaemon]
+EventHandlerFn = Callable[[EventT[TDaemon]], Awaitable[Any]]

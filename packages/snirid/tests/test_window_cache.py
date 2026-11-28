@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from snirid import NiriEvent, SniriDaemon, SniridEvent, WindowUpdateEvent
+from snirid import NiriEvent, SniriDaemon, SniridEvent, WindowUpdateEvent, WindowUpdateEventT
 import snirid.daemon as daemon_module
 
 from .test_helpers import (
@@ -49,7 +49,7 @@ def test_windows_changed_populates_cache_and_enqueues_updates():
 
   updates = asyncio.run(read_updates())
   assert [event.window_id for event in updates] == [11, 12]
-  assert all(isinstance(event, WindowUpdateEvent) for event in updates)
+  assert all(isinstance(event, WindowUpdateEventT) for event in updates)
 
 
 def test_opened_or_changed_updates_existing_window_and_preserves_tags():
@@ -115,7 +115,7 @@ def test_focus_timestamp_urgency_and_layout_events_update_cache():
 
   focus_updates = asyncio.run(read_two_updates())
   assert [event.window_id for event in focus_updates] == [23, 24]
-  assert all(isinstance(event, WindowUpdateEvent) for event in focus_updates)
+  assert all(isinstance(event, WindowUpdateEventT) for event in focus_updates)
 
   daemon._handle_window_state_update(
     NiriEvent(
@@ -135,7 +135,7 @@ def test_focus_timestamp_urgency_and_layout_events_update_cache():
   }
   timestamp_update = asyncio.run(wait_for_queue_item(daemon._event_queue))
   assert timestamp_update.window_id == 23
-  assert isinstance(timestamp_update, WindowUpdateEvent)
+  assert isinstance(timestamp_update, WindowUpdateEventT)
 
   daemon._handle_window_state_update(
     NiriEvent(name="WindowUrgencyChanged", data={
@@ -146,7 +146,7 @@ def test_focus_timestamp_urgency_and_layout_events_update_cache():
   assert daemon.get_cached_window(24).window["is_urgent"] is True
   urgency_update = asyncio.run(wait_for_queue_item(daemon._event_queue))
   assert urgency_update.window_id == 24
-  assert isinstance(urgency_update, WindowUpdateEvent)
+  assert isinstance(urgency_update, WindowUpdateEventT)
 
   layout = {
     "pos_in_scrolling_layout": [2, 1],
@@ -167,7 +167,7 @@ def test_focus_timestamp_urgency_and_layout_events_update_cache():
 
   layout_updates = asyncio.run(read_layout_updates())
   assert [event.window_id for event in layout_updates] == [23, 24]
-  assert all(isinstance(event, WindowUpdateEvent) for event in layout_updates)
+  assert all(isinstance(event, WindowUpdateEventT) for event in layout_updates)
 
 
 def test_uncached_timestamp_urgency_and_layout_updates_are_dropped():
