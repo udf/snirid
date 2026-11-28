@@ -17,17 +17,18 @@ class WindowCacheMethods(SniriDaemonBase):
       return
     return cached_window.all_tags[self._plugin_namespace.get()]
 
-  def _set_focused_window_id(self, window_id: int | None):
-    prev_window_id = self._focused_window_id
-    logger.debug(f'Setting cached focused window to {window_id} (prev was {prev_window_id})')
-    if self._focused_window_id in self._cached_windows:
-      self._cached_windows[self._focused_window_id].window['is_focused'] = False
-    self._focused_window_id = window_id
-    if window_id not in self._cached_windows:
-      logger.warning(f'Ignoring focused window update for uncached window: {window_id}')
+  def _set_focused_window_id(self, new_window_id: int | None):
+    if new_window_id is not None and new_window_id not in self._cached_windows:
+      logger.warning(f'Ignoring focused window update for uncached window: {new_window_id}')
       return
-    self._cached_windows[window_id].window['is_focused'] = True
-    return prev_window_id
+    old_window_id = self._focused_window_id
+    self._focused_window_id = new_window_id
+    logger.debug(f'Setting cached focused window to {new_window_id} (prev was {old_window_id})')
+    if old_window_id in self._cached_windows:
+      self._cached_windows[old_window_id].window['is_focused'] = False
+    if new_window_id is not None:
+      self._cached_windows[new_window_id].window['is_focused'] = True
+    return old_window_id
 
   def _enqueue_window_update_event(self, window_id: int):
     if window_id not in self._cached_windows:
@@ -44,10 +45,14 @@ class WindowCacheMethods(SniriDaemonBase):
           int(window["id"]): CachedWindow(window=window)
           for window in windows
         }
-        for window_id, cached_window in self._cached_windows.items():
-          if cached_window.window["is_focused"]:
-            self._set_focused_window_id(window_id)
-            break
+        focused_window_id = next(
+          (
+            window_id for window_id, cached_window in self._cached_windows.items()
+            if cached_window.window["is_focused"]
+          ),
+          None,
+        )
+        self._set_focused_window_id(focused_window_id)
         logger.debug('Enqueing window update events for ids: %s', self._cached_windows.keys())
         for window_id, cached_window in self._cached_windows.items():
           self._event_queue.put_nowait(WindowUpdateEvent(window_id=window_id, data=cached_window))
@@ -60,6 +65,8 @@ class WindowCacheMethods(SniriDaemonBase):
           self._cached_windows[window_id] = CachedWindow(window=updated_window)
         if updated_window["is_focused"]:
           self._set_focused_window_id(window_id)
+        elif self._focused_window_id == window_id:
+          self._set_focused_window_id(None)
         logger.debug(f'Enqueing window update event for id:{window_id}')
         self._enqueue_window_update_event(window_id)
 
