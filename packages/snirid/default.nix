@@ -1,6 +1,7 @@
 {
   lib,
   buildPythonPackage,
+  pytestCheckHook,
   setuptools,
 }:
 
@@ -12,6 +13,7 @@ buildPythonPackage {
   src = ./.;
 
   build-system = [ setuptools ];
+  nativeCheckInputs = [ pytestCheckHook ];
 
   pythonImportsCheck = [ "snirid" ];
 
