@@ -11,12 +11,12 @@ let
 
   extraPythonPackages =
     ps:
-    if builtins.isFunction cfg.extraPythonPackages then
+    if lib.isFunction cfg.extraPythonPackages then
       cfg.extraPythonPackages ps
     else
       cfg.extraPythonPackages;
 
-  python = cfg.pythonPackage.withPackages (ps: [ cfg.package ] ++ extraPythonPackages ps);
+  python = cfg.pythonPackage.withPackages (ps: [ cfg.package ] ++ (extraPythonPackages ps));
 
   args = [
     "-m"
