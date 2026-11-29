@@ -11,6 +11,7 @@ from ._event_types import (
   EventHandlerT,
   EventHandlerFn,
   NamespacedEventT,
+  NiriEventT,
 )
 from .daemon_base import SniriDaemonBase
 
@@ -21,9 +22,11 @@ logger = logging.getLogger('snirid.event')
 
 class EventHandlerMethods(SniriDaemonBase):
   @overload
-  def on(self, event_name_or_class: str) -> Callable[
-    [EventHandlerFn[Self]],
-    EventHandlerFn[Self],
+  def on(
+    self, event_name_or_class: str
+  ) -> Callable[
+    [Callable[[NiriEventT[Self]], Awaitable[object]]],
+    Callable[[NiriEventT[Self]], Awaitable[object]],
   ]:
     ...
 
