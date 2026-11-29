@@ -1,7 +1,7 @@
 from __future__ import annotations
 from collections.abc import Awaitable
 from dataclasses import dataclass
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, TypeAlias, TypeVar
 
 from .types import CachedWindow, PluginTags
 
@@ -49,5 +49,5 @@ class WindowUpdateEventT(NamespacedEventT[TDaemon]):
     return self.data.tags
 
 
-EventT = NiriEventT[TDaemon] | WindowUpdateEventT[TDaemon]
+EventT: TypeAlias = NiriEventT[TDaemon] | WindowUpdateEventT[TDaemon]
 EventHandlerFn = Callable[[EventT[TDaemon]], Awaitable[Any]]
