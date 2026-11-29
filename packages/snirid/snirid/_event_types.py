@@ -37,6 +37,7 @@ class WindowUpdateEventT(NamespacedEventT[TDaemon]):
   name: str = 'custom:WindowUpdateEvent'
   window_id: int
   data: CachedWindow
+  src_event: NiriEventT[TDaemon] | None = None
 
   @property
   def window(self):
